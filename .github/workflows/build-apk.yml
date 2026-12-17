@@ -1,0 +1,62 @@
+name: Build Mizanati APK
+
+on:
+  push:
+    paths:
+      - 'ميزانيتي.zip'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Extract Android project
+        run: |
+          mkdir project
+          unzip -q 'ميزانيتي.zip' -d project
+          find project -maxdepth 3 -name build.gradle.kts -print
+
+      - name: Create debug signing key
+        run: |
+          keytool -genkeypair -v -keystore project/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Build debug APK
+        working-directory: project
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Prepare APK
+        run: |
+          APK="$(find project -path '*/build/outputs/apk/debug/*.apk' -type f | head -n 1)"
+          test -n "$APK"
+          cp "$APK" Mizanati.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mizanati-APK
+          path: Mizanati.apk
+          if-no-files-found: error
