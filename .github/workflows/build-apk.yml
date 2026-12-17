@@ -60,3 +60,5 @@ jobs:
           name: Mizanati-APK
           path: Mizanati.apk
           if-no-files-found: error
+
+# Trigger build
